@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Card Fraud Detection Dashboard - AI Engine</title>
+    <meta name="description" content="An interactive AI dashboard for credit card fraud detection using Logistic Regression, Decision Trees, and Random Forests. Learn, experiment, and predict.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- CSS Style -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="glow-bg"></div>
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon"></div>
+                <div>
+                    <h1>GuardianAI</h1>
+                    <p class="subtitle">Credit Card Fraud Detection Engine</p>
+                </div>
+            </div>
+            <div id="model-status-card" class="model-status-badge no-model">
+                <span class="status-indicator"></span>
+                <span id="model-status-text">No active model loaded. Train a model to begin prediction.</span>
+            </div>
+        </header>
+
+        <!-- KPI Grid -->
+        <section class="kpi-grid">
+            <div class="kpi-card" id="kpi-total">
+                <div class="kpi-icon size-icon"></div>
+                <div class="kpi-info">
+                    <h3>Total Dataset Size</h3>
+                    <p class="kpi-val" id="stats-total">555,719</p>
+                    <span class="kpi-trend">Transactions analyzed</span>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-rate">
+                <div class="kpi-icon rate-icon"></div>
+                <div class="kpi-info">
+                    <h3>Fraud Prevalence</h3>
+                    <p class="kpi-val" id="stats-rate">0.386%</p>
+                    <span class="kpi-trend negative">2,145 fraudulent records</span>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-fraud-amt">
+                <div class="kpi-icon fraud-amt-icon"></div>
+                <div class="kpi-info">
+                    <h3>Avg Fraud Amount</h3>
+                    <p class="kpi-val" id="stats-fraud-amt">$528.36</p>
+                    <span class="kpi-trend warning">7.8x larger than average</span>
+                </div>
+            </div>
+            <div class="kpi-card" id="kpi-legit-amt">
+                <div class="kpi-icon legit-amt-icon"></div>
+                <div class="kpi-info">
+                    <h3>Avg Legit Amount</h3>
+                    <p class="kpi-val" id="stats-legit-amt">$67.61</p>
+                    <span class="kpi-trend positive">Standard retail average</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace -->
+        <main class="main-workspace">
+            
+            <!-- Left Panel: Configuration & Training -->
+            <section class="panel panel-config">
+                <div class="panel-header">
+                    <h2>Model Settings</h2>
+                    <p>Select algorithm and set hyperparameters.</p>
+                </div>
+                
+                <form id="training-form">
+                    <!-- Algorithm Selection -->
+                    <div class="form-group">
+                        <label for="algorithm-select">Classification Algorithm</label>
+                        <select id="algorithm-select" name="algorithm" required>
+                            <option value="random_forest">Random Forest Classifier</option>
+                            <option value="decision_tree">Decision Tree Classifier</option>
+                            <option value="logistic_regression">Logistic Regression</option>
+                        </select>
+                    </div>
+
+                    <!-- Downsampling Selection -->
+                    <div class="form-group">
+                        <label for="sampling-select">Training Data Downsampling</label>
+                        <select id="sampling-select" name="sampling_strategy" required>
+                            <option value="downsample_10">1:10 Downsampling (~23k rows - Fast & Highly Effective)</option>
+                            <option value="downsample_1">1:1 Balanced Downsampling (~4.3k rows - Instant)</option>
+                            <option value="full">Full Training Set (~440k rows - Warning: Slow)</option>
+                        </select>
+                        <small class="help-text">Evaluation is always performed on the full, raw 20% holdout test set (111,144 transactions) to ensure real-world precision and recall metrics.</small>
+                    </div>
+
+                    <hr class="separator">
+
+                    <!-- Hyperparameters Fields (Dynamic based on Selection) -->
+                    <div class="hyperparams-section">
+                        <h3>Hyperparameters</h3>
+                        
+                        <!-- Random Forest Hyperparams -->
+                        <div id="rf-params" class="hyperparam-subform">
+                            <div class="form-group">
+                                <label for="rf-estimators">Number of Estimators (Trees): <span id="rf-estimators-val" class="slider-val">100</span></label>
+                                <input type="range" id="rf-estimators" name="n_estimators" min="10" max="200" step="10" value="100">
+                            </div>
+                            <div class="form-group">
+                                <label for="rf-depth">Max Depth: <span id="rf-depth-val" class="slider-val">10</span></label>
+                                <input type="range" id="rf-depth" name="max_depth" min="2" max="25" step="1" value="10">
+                            </div>
+                            <div class="form-group checkbox-group">
+                                <input type="checkbox" id="rf-balanced" name="class_weight" value="balanced" checked>
+                                <label for="rf-balanced">Use Balanced Class Weights</label>
+                            </div>
+                        </div>
+
+                        <!-- Decision Tree Hyperparams -->
+                        <div id="dt-params" class="hyperparam-subform hidden">
+                            <div class="form-group">
+                                <label for="dt-depth">Max Depth: <span id="dt-depth-val" class="slider-val">10</span></label>
+                                <input type="range" id="dt-depth" name="max_depth" min="2" max="25" step="1" value="10">
+                            </div>
+                            <div class="form-group">
+                                <label for="dt-split">Min Samples Split: <span id="dt-split-val" class="slider-val">2</span></label>
+                                <input type="range" id="dt-split" name="min_samples_split" min="2" max="20" step="1" value="2">
+                            </div>
+                        </div>
+
+                        <!-- Logistic Regression Hyperparams -->
+                        <div id="lr-params" class="hyperparam-subform hidden">
+                            <div class="form-group">
+                                <label for="lr-c">Regularization Strength (C): <span id="lr-c-val" class="slider-val">1.0</span></label>
+                                <input type="range" id="lr-c" name="C" min="0.01" max="10" step="0.05" value="1.0">
+                            </div>
+                            <div class="form-group checkbox-group">
+                                <input type="checkbox" id="lr-balanced" name="class_weight" value="balanced" checked>
+                                <label for="lr-balanced">Use Balanced Class Weights</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-train" class="btn btn-primary">
+                        <span class="btn-text">Train & Evaluate Model</span>
+                        <div class="spinner hidden" id="train-spinner"></div>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Panel: Results & Visualizations -->
+            <section class="panel panel-results">
+                <!-- Navigation Tabs -->
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="tab-overview">Dataset Overview</button>
+                    <button class="tab-btn" data-tab="tab-evaluation" id="results-tab-btn" disabled>Model Performance</button>
+                </div>
+
+                <div class="tabs-content">
+                    
+                    <!-- Tab: Overview -->
+                    <div class="tab-pane active" id="tab-overview">
+                        <div class="charts-grid">
+                            <div class="chart-container">
+                                <h3>Hourly Fraud Rate Pattern</h3>
+                                <canvas id="chart-hourly"></canvas>
+                                <p class="chart-caption">Spike in late night hours (10:00 PM to 3:00 AM) shows clear temporal vulnerability.</p>
+                            </div>
+                            <div class="chart-container">
+                                <h3>Fraud Rate by Category (%)</h3>
+                                <canvas id="chart-categories"></canvas>
+                                <p class="chart-caption">Online shopping and miscellaneous net categories lead the fraud volume.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Evaluation -->
+                    <div class="tab-pane" id="tab-evaluation">
+                        <!-- Scoreboard -->
+                        <div class="metrics-scoreboard">
+                            <div class="metric-badge">
+                                <span class="metric-lbl">F1-Score</span>
+                                <span class="metric-num" id="metric-f1">-</span>
+                                <small class="metric-desc">Balance of precision & recall</small>
+                            </div>
+                            <div class="metric-badge">
+                                <span class="metric-lbl">ROC-AUC</span>
+                                <span class="metric-num" id="metric-auc">-</span>
+                                <small class="metric-desc">Overall separating ability</small>
+                            </div>
+                            <div class="metric-badge">
+                                <span class="metric-lbl">Precision</span>
+                                <span class="metric-num" id="metric-precision">-</span>
+                                <small class="metric-desc">When predicting fraud, how accurate</small>
+                            </div>
+                            <div class="metric-badge">
+                                <span class="metric-lbl">Recall (Sensitivity)</span>
+                                <span class="metric-num" id="metric-recall">-</span>
+                                <small class="metric-desc">Percentage of total fraud captured</small>
+                            </div>
+                        </div>
+
+                        <!-- Details Grid -->
+                        <div class="details-grid">
+                            <!-- Confusion Matrix -->
+                            <div class="detail-card cm-card">
+                                <h3>Confusion Matrix</h3>
+                                <p class="card-subtitle">Calculated on the Holdout Test Set (~111k rows)</p>
+                                <div class="cm-grid">
+                                    <div class="cm-cell tn" id="cm-tn-cell">
+                                        <span class="cm-label">True Legitimate (TN)</span>
+                                        <span class="cm-val" id="cm-tn">-</span>
+                                    </div>
+                                    <div class="cm-cell fp" id="cm-fp-cell">
+                                        <span class="cm-label">False Fraud (FP)</span>
+                                        <span class="cm-val" id="cm-fp">-</span>
+                                    </div>
+                                    <div class="cm-cell fn" id="cm-fn-cell">
+                                        <span class="cm-label">Missed Fraud (FN)</span>
+                                        <span class="cm-val" id="cm-fn">-</span>
+                                    </div>
+                                    <div class="cm-cell tp" id="cm-tp-cell">
+                                        <span class="cm-label">Caught Fraud (TP)</span>
+                                        <span class="cm-val" id="cm-tp">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- ROC Curve -->
+                            <div class="detail-card curve-card">
+                                <h3>ROC Curve</h3>
+                                <div class="chart-canvas-wrapper">
+                                    <canvas id="chart-roc"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Feature Importance -->
+                        <div class="feature-importance-section">
+                            <h3>Feature Contribution / Importance</h3>
+                            <p class="card-subtitle">Features with the strongest influence on fraud classification.</p>
+                            <div class="chart-canvas-wrapper horizontal-chart">
+                                <canvas id="chart-importance"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Fraud Predictor Sandbox -->
+        <section class="panel sandbox-panel">
+            <div class="panel-header">
+                <h2>Transaction Testing Sandbox</h2>
+                <p>Run simulated individual credit card transactions through the active model to check for fraud susceptibility.</p>
+            </div>
+            
+            <div class="sandbox-split">
+                <!-- Sandbox Form -->
+                <form id="sandbox-form" class="sandbox-form">
+                    <div class="sandbox-form-grid">
+                        <div class="form-group">
+                            <label for="sb-amt">Transaction Amount ($)</label>
+                            <input type="number" id="sb-amt" min="0.01" max="50000" step="0.01" value="45.50" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-category">Transaction Category</label>
+                            <select id="sb-category" required>
+                                <option value="shopping_net">Online Shopping (shopping_net)</option>
+                                <option value="misc_net">Online Misc (misc_net)</option>
+                                <option value="grocery_pos">Grocery POS (grocery_pos)</option>
+                                <option value="shopping_pos">Shopping POS (shopping_pos)</option>
+                                <option value="gas_transport">Gas & Transport (gas_transport)</option>
+                                <option value="travel">Travel (travel)</option>
+                                <option value="grocery_net">Grocery Net (grocery_net)</option>
+                                <option value="misc_pos">Misc POS (misc_pos)</option>
+                                <option value="personal_care">Personal Care (personal_care)</option>
+                                <option value="entertainment">Entertainment (entertainment)</option>
+                                <option value="health_fitness">Health & Fitness (health_fitness)</option>
+                                <option value="food_dining">Food & Dining (food_dining)</option>
+                                <option value="kids_pets">Kids & Pets (kids_pets)</option>
+                                <option value="home">Home (home)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-age">Cardholder Age</label>
+                            <input type="number" id="sb-age" min="18" max="110" value="42" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-hour">Hour of Transaction (0-23)</label>
+                            <input type="number" id="sb-hour" min="0" max="23" value="12" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-day">Day of Week</label>
+                            <select id="sb-day" required>
+                                <option value="0">Monday</option>
+                                <option value="1">Tuesday</option>
+                                <option value="2">Wednesday</option>
+                                <option value="3">Thursday</option>
+                                <option value="4">Friday</option>
+                                <option value="5">Saturday</option>
+                                <option value="6">Sunday</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-distance">Cardholder-Merchant Distance (km)</label>
+                            <input type="number" id="sb-distance" min="0.1" max="1000" step="0.1" value="12.4" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sb-gender">Cardholder Gender</label>
+                            <select id="sb-gender" required>
+                                <option value="F">Female</option>
+                                <option value="M">Male</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" id="btn-predict" class="btn btn-secondary" disabled>
+                        <span>Analyze Transaction</span>
+                        <div class="spinner hidden" id="predict-spinner"></div>
+                    </button>
+                </form>
+
+                <!-- Sandbox Output -->
+                <div class="sandbox-results" id="sb-results-panel">
+                    <div class="prediction-empty-state" id="sb-empty-state">
+                        <div class="empty-icon"></div>
+                        <p>Fill out the transaction form and click <strong>Analyze Transaction</strong> to see fraud risk assessment.</p>
+                        <small>Requires a trained active model.</small>
+                    </div>
+
+                    <div class="prediction-output-card hidden" id="sb-output-card">
+                        <div class="verdict-banner" id="sb-verdict-banner">
+                            <h4 id="sb-verdict-label">Legitimate</h4>
+                            <p id="sb-verdict-sub text">Model classifies this transaction as safe.</p>
+                        </div>
+                        <div class="probability-display">
+                            <div class="gauge-container">
+                                <svg class="gauge" viewBox="0 0 100 50">
+                                    <path class="gauge-bg" d="M 10 45 A 35 35 0 0 1 90 45" fill="none" stroke="#2a384e" stroke-width="8" stroke-linecap="round"></path>
+                                    <path class="gauge-fill" id="sb-gauge-fill" d="M 10 45 A 35 35 0 0 1 90 45" fill="none" stroke="#00e5ff" stroke-width="8" stroke-dasharray="126" stroke-dashoffset="126" stroke-linecap="round"></path>
+                                    <text x="50" y="38" class="gauge-percentage" id="sb-risk-pct">0.0%</text>
+                                </svg>
+                            </div>
+                            <div class="risk-label-wrapper">
+                                <span class="risk-indicator-lbl">Fraud Probability Risk</span>
+                                <span class="risk-badge" id="sb-risk-badge">Low Risk</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+    
+    <!-- Footer -->
+    <footer class="app-footer">
+        <p>&copy; 2026 GuardianAI Platform. Created with Vanilla Web Stack.</p>
+    </footer>
+    <script src="/static/app.js"></script>
+</body>
+</html>
